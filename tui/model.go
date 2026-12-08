@@ -19,6 +19,10 @@ import (
 
 type Model struct {
 	core.App
+	configPath                  string
+	activeFilename              config.Filename
+	reloadPending               bool
+	reloadNotice                string
 	fileChanged                 bool
 	watch                       *watcher.Watcher
 	submissions                 *server.Submissions
@@ -81,10 +85,10 @@ const (
 
 // NewModel creates the UI owner of problem state. Commands receive value
 // snapshots; only Update installs results or publishes submission artifacts.
-func NewModel(parent context.Context, root string, cfg config.Config, orientation Orientation, watch *watcher.Watcher, submissions *server.Submissions) Model {
+func NewModel(parent context.Context, root, configPath string, cfg config.Config, orientation Orientation, watch *watcher.Watcher, submissions *server.Submissions) Model {
 	tasks := newTasks(parent)
 	ctx, cancel := context.WithCancel(tasks.ctx)
-	return Model{App: core.App{Root: root, Config: cfg, Status: core.NotAvailable}, watch: watch, submissions: submissions,
+	return Model{App: core.App{Root: root, Config: cfg, Status: core.NotAvailable}, configPath: configPath, watch: watch, submissions: submissions,
 		tasks: tasks, problemCtx: ctx, problemCancel: cancel, orientation: orientation,
 		leftViewPort: viewport.New(), rightViewPort: viewport.New(), writeClipboard: writeClipboard}
 }
@@ -93,8 +97,18 @@ func NewModel(parent context.Context, root string, cfg config.Config, orientatio
 func (m Model) Close()        { m.tasks.close() }
 func (m Model) Init() tea.Cmd { return nil }
 
+// problemApp keeps the source routing the problem was opened with, even when
+// the rest of the configuration changes. The next problem uses the new rules.
+func (m Model) problemApp() core.App {
+	app := m.App
+	if app.Url != "" {
+		app.Filename = m.activeFilename
+	}
+	return app
+}
+
 func (m Model) prepare(create bool) tea.Cmd {
-	app, id, ctx := m.App, m.problemID, m.problemCtx
+	app, id, ctx := m.problemApp(), m.problemID, m.problemCtx
 	return func() tea.Msg {
 		return m.tasks.do(ctx, func(ctx context.Context) tea.Msg {
 			result := prepared{problemID: id}
@@ -123,7 +137,7 @@ func (m Model) startRun() (Model, tea.Cmd) {
 	m.Status, m.errorText = core.Running, ""
 	ctx, cancel := context.WithCancel(m.problemCtx)
 	m.runCancel = cancel
-	app, id := m.App, m.generation
+	app, id := m.problemApp(), m.generation
 	app.Tests = slices.Clone(app.Tests)
 	return m, func() tea.Msg {
 		return m.tasks.do(ctx, func(ctx context.Context) tea.Msg {
@@ -138,7 +152,7 @@ func (m Model) copySolution() (Model, tea.Cmd) {
 		m.copyCancel()
 	}
 	m.copyCtx, m.copyCancel = context.WithCancel(m.problemCtx)
-	app, id, ctx := m.App, m.generation, m.copyCtx
+	app, id, ctx := m.problemApp(), m.generation, m.copyCtx
 	return m, func() tea.Msg {
 		return m.tasks.do(ctx, func(ctx context.Context) tea.Msg {
 			source, err := app.Submission(ctx)
@@ -164,6 +178,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case key.Matches(msg, DefaultKeyMap.Run):
 			return m.startRun()
+		case key.Matches(msg, DefaultKeyMap.ReloadConfig):
+			return m.startReload()
 		case key.Matches(msg, DefaultKeyMap.CreateFile):
 			return m, m.prepare(true)
 		case key.Matches(msg, DefaultKeyMap.CopyFile):
@@ -231,6 +247,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		msg.Reply <- err
 		return m, nil
+	case reloadResult:
+		return m.finishReload(msg), nil
 	case prepared:
 		if msg.problemID != m.problemID {
 			return m, nil
@@ -285,7 +303,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case watcher.Error:
 		m.errorText = msg.Err.Error()
 	case watcher.Changed:
-		name, err := m.FileName()
+		name, err := m.problemApp().FileName()
 		if err != nil {
 			m.errorText = err.Error()
 			break
@@ -396,6 +414,7 @@ func (m Model) setLayout() Model {
 func (m Model) setProblem(info core.Info) Model {
 	m.Status = core.NotAvailable
 	m.index = 0
+	m.activeFilename = m.Config.Filename
 	// Fill problem and test case in model
 	m.Problem = core.Problem{
 		Title:       info.Name,

@@ -36,8 +36,7 @@ func (m Model) View() tea.View {
 	return v
 }
 
-// renderHeader renders the top header layer containing the current problem's title,
-// styled and constrained to the terminal width.
+// renderHeader shows the problem title and any config reload notice on separate lines.
 func (m Model) renderHeader() *lipgloss.Layer {
 	title := m.Title
 	if m.errorText != "" {
@@ -48,11 +47,16 @@ func (m Model) renderHeader() *lipgloss.Layer {
 		title = strings.ToValidUTF8(title[:1024], "�")
 	}
 	content := headerStyle.Width(max(1, m.width)).MaxHeight(1).Render(title)
-	changedLayer := lipgloss.NewLayer("˙").X(m.width - 2)
-	if m.fileChanged {
-		return lipgloss.NewLayer(content, changedLayer)
+	var overlays []*lipgloss.Layer
+	if m.reloadNotice != "" {
+		notice := labelStyle.Width(m.width).MaxWidth(m.width).MaxHeight(1).
+			AlignHorizontal(lipgloss.Center).Render(m.reloadNotice)
+		overlays = append(overlays, lipgloss.NewLayer(notice).Y(1))
 	}
-	return lipgloss.NewLayer(content)
+	if m.fileChanged {
+		overlays = append(overlays, lipgloss.NewLayer("˙").X(m.width-2))
+	}
+	return lipgloss.NewLayer(content, overlays...)
 }
 
 // renderMiddle renders the middle status bar layer, displaying the current execution

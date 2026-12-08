@@ -63,7 +63,11 @@ func run(cli CLI) error {
 	} else {
 		log.SetLevel(log.InfoLevel)
 	}
-	cfg, err := config.ReadConfig(cli.Config)
+	configPath, err := filepath.Abs(cli.Config)
+	if err != nil {
+		return fmt.Errorf("resolve config path: %w", err)
+	}
+	cfg, err := config.ReadConfig(configPath)
 	if os.IsNotExist(err) {
 		var language string
 		err := huh.NewSelect[string]().Title("Pick a starter language configuration.").Options(
@@ -76,7 +80,7 @@ func run(cli CLI) error {
 		if err != nil {
 			return err
 		}
-		f, err := os.OpenFile(cli.Config, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+		f, err := os.OpenFile(configPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 		if err != nil {
 			return fmt.Errorf("create config: %w", err)
 		}
@@ -94,7 +98,7 @@ func run(cli CLI) error {
 	if err != nil {
 		return err
 	}
-	if err := config.Validate(cfg, root, cli.Config); err != nil {
+	if err := config.Validate(cfg, root, configPath); err != nil {
 		return err
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:6174")
@@ -110,7 +114,7 @@ func run(cli CLI) error {
 	if cli.Vertical {
 		orientation = tui.Vertical
 	}
-	model := tui.NewModel(ctx, root, cfg, orientation, watch, submissions)
+	model := tui.NewModel(ctx, root, configPath, cfg, orientation, watch, submissions)
 	defer model.Close()
 	p := tea.NewProgram(tui.NewSplash(model), tea.WithContext(ctx))
 	intake := make(chan tea.Msg, 16)
