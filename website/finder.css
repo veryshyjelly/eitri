@@ -1,0 +1,8 @@
+#finder {margin-top:24px;max-width:640px}
+#finder label {font-size:13px;font-weight:600}
+#finder input {display:block;margin:8px 0;width:100%;font-size:15px;min-height:46px;padding:10px 14px;border:1px solid var(--muted);border-radius:6px;background:var(--surface);color:var(--text)}
+#finder [role=status] {font-size:13px;color:var(--muted)}
+#finder ul {margin:0;list-style:none;padding:0;max-height:35vh;overflow:auto}
+#finder a {display:block;font-size:14px;text-decoration:none;color:var(--accent);border-bottom:1px solid var(--line);padding:10px;overflow-wrap:anywhere}
+#finder a:focus-visible {outline-offset:-3px}
+#finder a:hover {background:var(--surface)}
