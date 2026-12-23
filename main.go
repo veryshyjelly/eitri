@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -32,6 +33,7 @@ var version = "dev"
 type CLI struct {
 	Config   string `help:"Path to the configuration file." default:"./eitri.yml" short:"c"`
 	Root     string `help:"Project root directory." default:"." short:"C" type:"existingdir"`
+	Init     string `help:"Create a runnable workspace in --root: cpp, python, rust or ocaml." placeholder:"LANG"`
 	Problem  string `help:"Open a saved Companion problem offline (use - for stdin with --check)." placeholder:"FILE"`
 	Check    bool   `help:"Judge --problem once without UI, editor or file creation. Exit 0 only for AC."`
 	JSON     bool   `help:"Print a machine-readable --check report."`
@@ -56,6 +58,12 @@ func run(cli CLI) error {
 		fmt.Println("eitri version " + version)
 		return nil
 	}
+	if cli.Init != "" {
+		if cli.Problem != "" || cli.Check || cli.JSON || cli.Config != "./eitri.yml" {
+			return errors.New("use --init LANG with an optional --root, not --config, --problem, --check or --json")
+		}
+		return initWorkspace(cli.Root, cli.Init)
+	}
 	if cli.JSON && !cli.Check {
 		return errors.New("--json requires --check")
 	}
@@ -67,7 +75,7 @@ func run(cli CLI) error {
 	}
 	cfg, err := config.ReadConfig(cli.Config)
 	if os.IsNotExist(err) && cli.Problem == "" {
-		return createStarter(cli.Config)
+		return createStarter(cli.Config, cli.Root)
 	}
 	if err != nil {
 		return fmt.Errorf("read config: %w", err)
@@ -158,13 +166,32 @@ func run(cli CLI) error {
 	return nil
 }
 
-func createStarter(path string) error {
+func createStarter(path, root string) error {
 	var language string
-	err := huh.NewSelect[string]().Title("Pick a starter language configuration.").Options(
-		huh.NewOption("C++", "cpp"), huh.NewOption("Rust", "rust"), huh.NewOption("Python", "python"), huh.NewOption("OCaml", "ocaml"),
-	).Value(&language).Run()
+	var choices []huh.Option[string]
+	configPath, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	root, err = filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	languages := []struct{ label, id string }{{"C++", "cpp"}, {"Rust", "rust"}, {"Python", "python"}, {"OCaml", "ocaml"}}
+	if configPath == filepath.Join(root, "eitri.yml") {
+		for _, l := range languages {
+			choices = append(choices, huh.NewOption(l.label+" · runnable workspace", "init-"+l.id))
+		}
+	}
+	for _, l := range languages {
+		choices = append(choices, huh.NewOption(l.label+" · advanced YAML only", l.id))
+	}
+	err = huh.NewSelect[string]().Title("Pick a starter language configuration.").Options(choices...).Value(&language).Run()
 	if err != nil {
 		return fmt.Errorf("select language: %w", err)
+	}
+	if lang, ok := strings.CutPrefix(language, "init-"); ok {
+		return initWorkspace(root, lang)
 	}
 	data, err := templates.FS.ReadFile(language + ".yml")
 	if err != nil {

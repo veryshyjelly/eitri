@@ -54,7 +54,16 @@ You also need your language’s compiler or runtime. The browser workflow uses t
 
 ## Try it without a browser
 
-The replay features below are in this checkout; an older packaged version may not have them. With Go 1.25.11+ and Python 3 on `PATH`, run these commands from the repository root:
+Use a build that lists `--init` and `--problem` in `eitri --help`. Older packages may not include them yet. In an empty directory, choose `cpp`, `python`, `rust` or `ocaml` and use your installed toolchain:
+
+```sh
+eitri --init python
+eitri --problem problem.json --check
+```
+
+This creates `eitri.yml`, a blank base template, a working solution and three practice cases. Existing files are never replaced. Use `--root DIR` to initialize another existing directory; switch to it before checking. The starter routes Codeforces problemset and contest pages. For other judges, add filename rules.
+
+Alternatively, with Go 1.25.11+ and Python 3 on `PATH`, try the checkout from the repository root:
 
 ```sh
 go run . --root examples/watermelon --config examples/watermelon/eitri.yml --problem examples/watermelon/problem.json --check
@@ -70,7 +79,7 @@ Expect `AC` for three cases, including the easily missed weight `2`. Drop `--che
 4. Edit the solution file. With `run_on_save` enabled, saving runs the samples; press `r` to run them manually.
 5. Press `c` to copy the prepared solution, then paste it into the judge's submission page.
 
-If you run `eitri` without a configuration, it offers to write a starter and then exits. Adjust the configuration and create its referenced files before starting Eitri again. Automatic file creation and editor launch depend on your configuration.
+If the default workspace configuration is missing, the picker offers runnable workspaces and advanced YAML-only templates. For a custom config path only the YAML options appear. Edit advanced templates and create their referenced files before starting Eitri again. Automatic file creation and editor launch depend on your configuration.
 
 For optional browser submission automation, see [cp-submit](https://github.com/veryshyjelly/cp-submit) for CSES, AtCoder, and Codeforces. Read the [integration notes](https://eitri.veryshyjelly.in/handbook/#submission) before enabling it, including compatibility limits and the manual fallback.
 
