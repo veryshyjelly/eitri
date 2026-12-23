@@ -273,3 +273,22 @@ func TestLanguagePipelines(t *testing.T) {
 		})
 	}
 }
+
+func TestAggregateOutputLimit(t *testing.T) {
+	app := runner(t, "flood")
+	app.TimeLimit = 5000
+	app.Tests = make([]Testcase, maxRunOutput/maxOutput+2)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	got, err := app.Run(ctx)
+	if err == nil || !strings.Contains(err.Error(), "combined sample output") {
+		t.Fatalf("expected run limit, got %v", err)
+	}
+	retained := 0
+	for _, test := range got {
+		retained += len(test.Output)
+	}
+	if retained > maxRunOutput || got[0].Status != RuntimeError || got[len(got)-1].Status != NotAvailable {
+		t.Fatalf("retained %d, first %s, last %s", retained, got[0].Status, got[len(got)-1].Status)
+	}
+}

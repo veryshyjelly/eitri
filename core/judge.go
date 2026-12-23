@@ -19,7 +19,8 @@ import (
 
 const (
 	compileTimeout   = 2 * time.Minute
-	maxOutput        = 4 << 20 // per stream, per process
+	maxOutput        = 4 << 20  // per stream, per process
+	maxRunOutput     = 32 << 20 // retained stdout + stderr across the sample set
 	defaultTimeLimit = 2 * time.Second
 )
 
@@ -114,21 +115,27 @@ func (app App) compile(ctx context.Context) (dir string, err error) {
 	return dir, nil
 }
 
+// PendingTests copies only the inputs and expectations, never stale results.
+func PendingTests(tests []Testcase) []Testcase {
+	pending := make([]Testcase, len(tests))
+	for i, t := range tests {
+		pending[i] = Testcase{Input: t.Input, Answer: t.Answer, Status: NotAvailable}
+	}
+	return pending
+}
+
 // Run judges samples sequentially in their original order. It never mutates the
 // caller's test slice. Cancellation aborts the run rather than inventing a verdict.
 func (app App) Run(ctx context.Context) (tests []Testcase, err error) {
-	tests = slices.Clone(app.Tests)
-	for i := range tests {
-		tests[i].Status, tests[i].Output, tests[i].Error = NotAvailable, "", ""
-		tests[i].Time, tests[i].Memory = 0, 0
-	}
+	tests = PendingTests(app.Tests)
 	dir, err := app.compile(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		message := err.Error()
 		for i := range tests {
-			tests[i].Status, tests[i].Error = CompilationError, err.Error()
+			tests[i].Status, tests[i].Error = CompilationError, message
 		}
 		return tests, err
 	}
@@ -145,6 +152,7 @@ func (app App) Run(ctx context.Context) (tests []Testcase, err error) {
 		}
 		timeout = time.Duration(app.TimeLimit) * time.Millisecond
 	}
+	remaining := maxRunOutput
 	for i := range tests {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -155,6 +163,12 @@ func (app App) Run(ctx context.Context) (tests []Testcase, err error) {
 		cancel()
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		// A per-process cap alone still permits retaining gigabytes of output.
+		// Leave the overflowing and remaining samples pending, never falsely AC.
+		remaining -= len(result.stdout) + len(result.stderr)
+		if remaining < 0 {
+			return tests, fmt.Errorf("case %d: combined sample output exceeds 32 MiB; stopped", i+1)
 		}
 		tests[i].Output, tests[i].Error = result.stdout, result.stderr
 		tests[i].Time, tests[i].Memory = result.duration, result.memory
