@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -92,3 +93,23 @@ func ResolvePath(root, path string) string {
 
 // LocalFile reports whether a path names a file inside a temporary workspace.
 func LocalFile(path string) bool { return filepath.IsLocal(path) && filepath.Clean(path) != "." }
+
+// SourcePath converts a rendered filename to a workspace-relative path. Unlike
+// template and library locations, this value includes untrusted problem data.
+func SourcePath(root, name string) (string, error) {
+	if filepath.IsAbs(name) {
+		abs, err := filepath.Abs(root)
+		if err != nil {
+			return "", err
+		}
+		rel, err := filepath.Rel(abs, name)
+		if err != nil {
+			return "", err
+		}
+		name = rel
+	}
+	if !LocalFile(name) {
+		return "", fmt.Errorf("solution filename must stay inside the project root: %q", name)
+	}
+	return filepath.Clean(name), nil
+}

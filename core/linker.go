@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/veryshyjelly/eitri/config"
 )
 
 // Library is a named snippet exposed to code.modifier templates.
@@ -86,7 +84,15 @@ func (app App) Solution() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	source, err := os.ReadFile(config.ResolvePath(app.Root, name))
+	root, err := os.OpenRoot(app.Root)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	if _, err := sourceExists(root, name); err != nil {
+		return "", err
+	}
+	source, err := root.ReadFile(name)
 	if err != nil {
 		return "", fmt.Errorf("read source: %w", err)
 	}

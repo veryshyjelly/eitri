@@ -15,7 +15,7 @@ import (
 	"github.com/veryshyjelly/eitri/tmpl"
 )
 
-const configDocsURL = "https://github.com/veryshyjelly/eitri#-configuration-eitriyml"
+const configDocsURL = "https://eitri.veryshyjelly.in/reference/"
 
 // Issue describes a single configuration problem.
 type Issue struct {
@@ -182,7 +182,7 @@ func validateFilenameTemplate(path string, templateStr string, regex *regexp.Reg
 		return issues
 	}
 
-	if filepath.Ext(base) == "" {
+	if filepath.Ext(base) == "" || filepath.Ext(base) == "." {
 		issues = append(issues, Issue{
 			Path:    path,
 			Message: fmt.Sprintf("template renders to path without file extension '%s'", rendered),
@@ -190,6 +190,9 @@ func validateFilenameTemplate(path string, templateStr string, regex *regexp.Reg
 		})
 	}
 
+	if _, err := SourcePath(root, rendered); err != nil {
+		return append(issues, Issue{Path: path, Message: err.Error(), Hint: "select the workspace with --root and use a relative filename"})
+	}
 	fullPath := ResolvePath(root, rendered)
 	stat, err := os.Stat(fullPath)
 	if err == nil && stat.IsDir() {

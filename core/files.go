@@ -64,12 +64,26 @@ func (app App) FileName() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if strings.TrimSpace(name) == "" || strings.HasSuffix(name, "/") || strings.HasSuffix(name, "\\") || filepath.Clean(name) == "." {
+		if strings.TrimSpace(name) == "" || strings.HasSuffix(name, "/") || strings.HasSuffix(name, "\\") || filepath.Ext(name) == "" || filepath.Ext(name) == "." {
 			return "", fmt.Errorf("filename template produced an invalid file path %q", name)
 		}
-		return filepath.Clean(name), nil
+		return config.SourcePath(app.Root, name)
 	}
 	return "", fmt.Errorf("no filename rule matches %s", app.Url)
+}
+
+func sourceExists(root *os.Root, name string) (bool, error) {
+	stat, err := root.Stat(name)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("source: %w", err)
+	}
+	if !stat.Mode().IsRegular() {
+		return false, fmt.Errorf("source is not a regular file: %s", name)
+	}
+	return true, nil
 }
 
 // CreateFile renders the entire boilerplate before exclusively creating the
@@ -79,11 +93,13 @@ func (app App) CreateFile() error {
 	if err != nil {
 		return err
 	}
-	path := config.ResolvePath(app.Root, name)
-	if _, err := os.Stat(path); err == nil {
-		return nil
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("source: %w", err)
+	root, err := os.OpenRoot(app.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if exists, err := sourceExists(root, name); err != nil || exists {
+		return err
 	}
 	var source []byte
 	if app.Template.Source != "" {
@@ -104,10 +120,10 @@ func (app App) CreateFile() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+	if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
 		return fmt.Errorf("create source directory: %w", err)
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if os.IsExist(err) {
 		return nil
 	}
@@ -117,7 +133,7 @@ func (app App) CreateFile() error {
 	_, writeErr := f.WriteString(content)
 	closeErr := f.Close()
 	if writeErr != nil {
-		_ = os.Remove(path)
+		_ = root.Remove(name)
 		return fmt.Errorf("write source: %w", writeErr)
 	}
 	if closeErr != nil {
@@ -131,6 +147,15 @@ func (app App) CreateFile() error {
 func (app App) EditorCommand(ctx context.Context) (*exec.Cmd, error) {
 	name, err := app.FileName()
 	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(app.Root)
+	if err == nil {
+		defer root.Close()
+		if _, err := sourceExists(root, name); err != nil {
+			return nil, err
+		}
+	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
 	path, err := filepath.Abs(config.ResolvePath(app.Root, name))
