@@ -9,3 +9,4 @@ website/dist/
 website/node_modules/
 website/.wrangler/
 /.serena/
+.eitri/

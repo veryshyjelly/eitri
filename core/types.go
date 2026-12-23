@@ -17,6 +17,8 @@ type App struct {
 }
 
 type Problem struct {
+	Group       string
+	Interactive bool
 	Title       string
 	Url         string
 	MemoryLimit uint64

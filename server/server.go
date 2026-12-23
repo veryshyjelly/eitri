@@ -8,15 +8,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/veryshyjelly/eitri/core"
 )
 
-const MaxBodyBytes = 4 << 20
+const MaxBodyBytes = core.MaxProblemBytes
 
 type Submission struct {
 	Empty       bool   `json:"empty"`
@@ -75,13 +73,13 @@ func HandleData(deliver func(context.Context, core.Info) error) http.HandlerFunc
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		var data core.Info
-		if !decodeJSON(w, r, &data) {
-			return
-		}
-		u, err := url.Parse(data.Url)
-		if strings.TrimSpace(data.Name) == "" || err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || data.TimeLimit > uint64((24*time.Hour)/time.Millisecond) {
-			http.Error(w, "problem requires a name, an HTTP(S) URL, and a time limit of at most 24 hours", http.StatusBadRequest)
+		data, err := core.ReadProblem(r.Body)
+		if err != nil {
+			status := http.StatusBadRequest
+			if errors.Is(err, core.ErrProblemTooLarge) {
+				status = http.StatusRequestEntityTooLarge
+			}
+			http.Error(w, err.Error(), status)
 			return
 		}
 		if err := deliver(r.Context(), data); err != nil {
@@ -101,21 +99,13 @@ func HandleAddTest(addTest func(context.Context, core.Test) error) http.HandlerF
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		// Pointers distinguish missing/null fields from intentionally empty text.
-		var data struct {
-			Input  *string `json:"input"`
-			Output *string `json:"output"`
-		}
+		var data core.Test
 		if !decodeJSON(w, r, &data) {
-			return
-		}
-		if data.Input == nil || data.Output == nil {
-			http.Error(w, "input and output must both be strings (empty strings are allowed)", http.StatusBadRequest)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
-		if err := addTest(ctx, core.Test{Input: *data.Input, Output: *data.Output}); err != nil {
+		if err := addTest(ctx, data); err != nil {
 			if errors.Is(err, core.ErrNoProblem) {
 				http.Error(w, err.Error(), http.StatusConflict)
 			} else {
