@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -15,21 +16,23 @@ import (
 type Library struct{ Name, Content string }
 
 func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for key := range m {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	return keys
+	return slices.Sorted(maps.Keys(m))
 }
 
 // linkFiles compiles each detection expression once, then visits only reachable
 // snippets. Sorted roots and edges give reproducible dependency-first order.
 func linkFiles(source string, files map[string]string, pattern string) ([]Library, error) {
+	if len(files) == 0 {
+		return nil, nil
+	}
+	expression, err := parseTemplate("lib.regex", pattern)
+	if err != nil {
+		return nil, fmt.Errorf("lib.regex: %w", err)
+	}
 	names := sortedKeys(files)
 	expressions := make(map[string]*regexp.Regexp, len(names))
 	for _, name := range names {
-		text, err := render("lib.regex", pattern, map[string]any{"Name": name})
+		text, err := executeTemplate(expression, map[string]any{"Name": name})
 		if err != nil {
 			return nil, err
 		}
@@ -91,7 +94,8 @@ func (app App) Solution() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	libraries, err := linkFiles(string(source), files, app.Lib.Regex)
+	text := string(source)
+	libraries, err := linkFiles(text, files, app.Lib.Regex)
 	if err != nil {
 		return "", err
 	}
@@ -121,10 +125,10 @@ func (app App) Solution() (string, error) {
 		}
 		libraries[i].Content = content
 	}
-	if err := addHeaders(string(source)); err != nil {
+	if err := addHeaders(text); err != nil {
 		return "", fmt.Errorf("source: %w", err)
 	}
-	code, err := extractBlock(string(source), "code", string(source))
+	code, err := extractBlock(text, "code", text)
 	if err != nil {
 		return "", fmt.Errorf("source: %w", err)
 	}

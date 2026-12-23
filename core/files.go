@@ -18,14 +18,22 @@ import (
 	"github.com/veryshyjelly/eitri/tmpl"
 )
 
+func parseTemplate(name, text string) (*template.Template, error) {
+	return template.New(name).Funcs(tmpl.FuncMap).Option("missingkey=error").Parse(text)
+}
+
 func render(name, text string, data any) (string, error) {
-	t, err := template.New(name).Funcs(tmpl.FuncMap).Option("missingkey=error").Parse(text)
+	t, err := parseTemplate(name, text)
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", name, err)
 	}
+	return executeTemplate(t, data)
+}
+
+func executeTemplate(t *template.Template, data any) (string, error) {
 	var b bytes.Buffer
 	if err := t.Execute(&b, data); err != nil {
-		return "", fmt.Errorf("%s: %w", name, err)
+		return "", fmt.Errorf("%s: %w", t.Name(), err)
 	}
 	return b.String(), nil
 }
