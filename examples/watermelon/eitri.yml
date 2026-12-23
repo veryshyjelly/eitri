@@ -1,0 +1,9 @@
+filename:
+  rules:
+    - site: codeforces.com
+      regex: 'problemset/problem/([0-9]+)/([A-Za-z0-9]+)'
+      template: '{{ index .Captures 1 }}-{{ index .Captures 2 }}.py'
+compiler:
+  source: main.py
+  run: python3 main.py
+run_on_save: true

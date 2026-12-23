@@ -32,6 +32,9 @@ var version = "dev"
 type CLI struct {
 	Config   string `help:"Path to the configuration file." default:"./eitri.yml" short:"c"`
 	Root     string `help:"Project root directory." default:"." short:"C" type:"existingdir"`
+	Problem  string `help:"Open a saved Companion problem offline (use - for stdin with --check)." placeholder:"FILE"`
+	Check    bool   `help:"Judge --problem once without UI, editor or file creation. Exit 0 only for AC."`
+	JSON     bool   `help:"Print a machine-readable --check report."`
 	Vertical bool   `help:"Open in vertical mode." short:"l"`
 	Version  bool   `help:"Show version information." short:"v"`
 	Debug    bool   `help:"Show debug information." short:"d"`
@@ -41,7 +44,9 @@ func main() {
 	var cli CLI
 	kong.Parse(&cli, kong.Name("eitri"), kong.Description("Competitive programming companion."))
 	if err := run(cli); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		if !errors.Is(err, errCheckFailed) {
+			fmt.Fprintln(os.Stderr, err)
+		}
 		os.Exit(1)
 	}
 }
@@ -50,6 +55,42 @@ func run(cli CLI) error {
 	if cli.Version {
 		fmt.Println("eitri version " + version)
 		return nil
+	}
+	if cli.JSON && !cli.Check {
+		return errors.New("--json requires --check")
+	}
+	if cli.Check && cli.Problem == "" {
+		return errors.New("--check requires --problem FILE")
+	}
+	if cli.Problem == "-" && !cli.Check {
+		return errors.New("reading --problem from stdin requires --check")
+	}
+	cfg, err := config.ReadConfig(cli.Config)
+	if os.IsNotExist(err) && cli.Problem == "" {
+		return createStarter(cli.Config)
+	}
+	if err != nil {
+		return fmt.Errorf("read config: %w", err)
+	}
+	root, err := filepath.Abs(cli.Root)
+	if err != nil {
+		return err
+	}
+	if err := config.Validate(cfg, root, cli.Config); err != nil {
+		return err
+	}
+	var info core.Info
+	if cli.Problem != "" {
+		info, err = loadProblem(cli.Problem)
+		if err != nil {
+			return fmt.Errorf("read problem %q: %w", cli.Problem, err)
+		}
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if cli.Check {
+		app := core.App{Root: root, Config: cfg}
+		return check(ctx, app.WithProblem(info), os.Stdout, cli.JSON)
 	}
 	logPath := filepath.Join(os.TempDir(), "eitri.log")
 	logFile, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
@@ -63,47 +104,6 @@ func run(cli CLI) error {
 	} else {
 		log.SetLevel(log.InfoLevel)
 	}
-	cfg, err := config.ReadConfig(cli.Config)
-	if os.IsNotExist(err) {
-		var language string
-		err := huh.NewSelect[string]().Title("Pick a starter language configuration.").Options(
-			huh.NewOption("C++", "cpp"), huh.NewOption("Rust", "rust"), huh.NewOption("Python", "python"), huh.NewOption("OCaml", "ocaml"),
-		).Value(&language).Run()
-		if err != nil {
-			return fmt.Errorf("select language: %w", err)
-		}
-		data, err := templates.FS.ReadFile(language + ".yml")
-		if err != nil {
-			return err
-		}
-		f, err := os.OpenFile(cli.Config, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
-		if err != nil {
-			return fmt.Errorf("create config: %w", err)
-		}
-		_, writeErr := f.Write(data)
-		if err := errors.Join(writeErr, f.Close()); err != nil {
-			return err
-		}
-		fmt.Printf("Created %s. Edit it for your workspace, then run eitri again.\n", cli.Config)
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read config: %w", err)
-	}
-	root, err := filepath.Abs(cli.Root)
-	if err != nil {
-		return err
-	}
-	if err := config.Validate(cfg, root, cli.Config); err != nil {
-		return err
-	}
-	listener, err := net.Listen("tcp", "127.0.0.1:6174")
-	if err != nil {
-		return fmt.Errorf("listen for Competitive Companion: %w", err)
-	}
-	defer listener.Close()
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
 	watch := watcher.New()
 	submissions := &server.Submissions{}
 	orientation := tui.Horizontal
@@ -113,7 +113,89 @@ func run(cli CLI) error {
 	model := tui.NewModel(ctx, root, cfg, orientation, watch, submissions)
 	defer model.Close()
 	p := tea.NewProgram(tui.NewSplash(model), tea.WithContext(ctx))
+	var wg sync.WaitGroup
+	defer func() { cancel(); wg.Wait() }()
+	failures := make(chan error, 1)
+	if cli.Problem != "" {
+		wg.Go(func() { p.Send(info) })
+	} else {
+		listener, err := net.Listen("tcp", "127.0.0.1:6174")
+		if err != nil {
+			return fmt.Errorf("listen for Competitive Companion: %w", err)
+		}
+		defer listener.Close()
+		srv := newServer(ctx, listener.Addr().String(), submissions, p, &wg)
+		wg.Go(func() {
+			if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				failures <- err
+				cancel()
+			}
+		})
+		defer func() {
+			cancel()
+			shutdownCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+			defer stop()
+			if err := srv.Shutdown(shutdownCtx); err != nil {
+				log.Error("HTTP shutdown", "err", err)
+				_ = srv.Close()
+			}
+		}()
+	}
+	wg.Go(func() {
+		if err := watch.Run(ctx, root, func(msg any) { p.Send(msg) }); err != nil {
+			p.Send(watcher.Error{Err: err})
+		}
+	})
+	_, err = p.Run()
+	select {
+	case serverErr := <-failures:
+		return fmt.Errorf("HTTP server: %w", serverErr)
+	default:
+	}
+	if err != nil && ctx.Err() == nil {
+		return fmt.Errorf("terminal UI: %w", err)
+	}
+	return nil
+}
+
+func createStarter(path string) error {
+	var language string
+	err := huh.NewSelect[string]().Title("Pick a starter language configuration.").Options(
+		huh.NewOption("C++", "cpp"), huh.NewOption("Rust", "rust"), huh.NewOption("Python", "python"), huh.NewOption("OCaml", "ocaml"),
+	).Value(&language).Run()
+	if err != nil {
+		return fmt.Errorf("select language: %w", err)
+	}
+	data, err := templates.FS.ReadFile(language + ".yml")
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if err != nil {
+		return fmt.Errorf("create config: %w", err)
+	}
+	_, writeErr := f.Write(data)
+	if err := errors.Join(writeErr, f.Close()); err != nil {
+		return err
+	}
+	fmt.Printf("Created %s. Edit it for your workspace, then run eitri again.\n", path)
+	return nil
+}
+
+// Only live Companion sessions bind a port. Deliver messages through one queue
+// so a POST /tests following a problem cannot overtake it.
+func newServer(ctx context.Context, addr string, submissions *server.Submissions, p *tea.Program, wg *sync.WaitGroup) *http.Server {
 	intake := make(chan tea.Msg, 16)
+	wg.Go(func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case info := <-intake:
+				p.Send(info)
+			}
+		}
+	})
 	enqueue := func(requestCtx context.Context, msg tea.Msg) error {
 		deliveryCtx, stop := context.WithTimeout(requestCtx, 5*time.Second)
 		defer stop()
@@ -126,7 +208,7 @@ func run(cli CLI) error {
 			return ctx.Err()
 		}
 	}
-	srv := server.New(listener.Addr().String(), func(ctx context.Context, info core.Info) error {
+	return server.New(addr, func(ctx context.Context, info core.Info) error {
 		return enqueue(ctx, info)
 	}, func(requestCtx context.Context, test core.Test) error {
 		reply := make(chan error, 1)
@@ -142,51 +224,4 @@ func run(cli CLI) error {
 			return ctx.Err()
 		}
 	}, submissions)
-	var wg sync.WaitGroup
-	failures := make(chan error, 1)
-	wg.Add(3)
-	go func() {
-		defer wg.Done()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case info := <-intake:
-				p.Send(info)
-			}
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		if err := watch.Run(ctx, root, func(msg any) { p.Send(msg) }); err != nil {
-			p.Send(watcher.Error{Err: err})
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			failures <- err
-			cancel()
-		}
-	}()
-	defer func() {
-		cancel()
-		shutdownCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
-		defer stop()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			log.Error("HTTP shutdown", "err", err)
-			_ = srv.Close()
-		}
-		wg.Wait()
-	}()
-	_, err = p.Run()
-	select {
-	case serverErr := <-failures:
-		return fmt.Errorf("HTTP server: %w", serverErr)
-	default:
-	}
-	if err != nil && ctx.Err() == nil {
-		return fmt.Errorf("terminal UI: %w", err)
-	}
-	return nil
 }
