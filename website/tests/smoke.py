@@ -1,4 +1,5 @@
 """Exercise real HTTP intake and save-triggered judging in a disposable PTY."""
+import html, re, shlex
 import fcntl, json, os, pty, select, struct, subprocess, tempfile, termios, time, urllib.request
 from pathlib import Path
 repo = Path(__file__).resolve().parents[2]
@@ -45,6 +46,15 @@ with tempfile.TemporaryDirectory(prefix='eitri-smoke-') as d:
             if b'AC' in captured: break
         assert b'AC' in captured,'Save-triggered AC was not displayed'
         print('PASS: real HTTP intake, filename routing, file generation, save watcher, compilation/run, and AC rendering (macOS/Python).')
+        # Execute the actual POSIX curl snippet, without a shell. Never run
+        # arbitrary commands extracted from a generated documentation page.
+        reference=(repo/'website/dist/reference/index.html').read_text()
+        command=html.unescape(re.search(r'id="http-tests".*?<code>(curl .*?)</code>',reference,re.S).group(1))
+        args=shlex.split(command.replace(chr(92)+'\n',''))
+        assert args[:-1]==['curl','-i','http://127.0.0.1:6174/tests','-H','Content-Type: application/json','--data']
+        assert json.loads(args[-1])=={'input':'2\n','output':'NO\n'}
+        response=subprocess.check_output(['curl','-q','-sS','--noproxy','*',*args[1:]],timeout=8)
+        assert b'201 Created' in response and b'{"added":true}' in response,response
         os.write(master,b's')
         saved=root/'.eitri/4-A.py.json'
         for _ in range(50):
@@ -54,10 +64,11 @@ with tempfile.TemporaryDirectory(prefix='eitri-smoke-') as d:
         else: raise RuntimeError('Problem snapshot not saved')
         # Replay while the live UI still owns the Companion port.
         report=subprocess.check_output([binary,'--problem',saved,'--check','--json'],cwd=root,timeout=10)
-        assert json.loads(report)['status']=='AC','Offline replay failed'
+        result=json.loads(report)
+        assert result['status']=='AC' and len(result['cases'])==2,'Offline replay failed'
         os.write(master,b'q')
         assert child.wait(timeout=5)==0,'Failed to exit cleanly'
-        print('PASS: keyboard export, independent offline replay and clean shutdown.')
+        print('PASS: reference curl command, keyboard export, independent offline replay and clean shutdown.')
         print('Not exercised: browser extension click, judge submission, desktop clipboard.')
     finally:
         child.terminate()

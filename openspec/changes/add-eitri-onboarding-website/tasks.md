@@ -142,10 +142,10 @@ The user clarified that cp_x and personal scripts were provided to inform unders
 - Opened the production homepage in Zen and verified correct content/navigation and native workflow playback. No unrelated hostnames, sibling repositories or Go runtime source were changed. Remaining earlier manual/native-platform checks are still tracked separately.
 
 
-## 13. Queued reference documentation: HTTP test cases
+## 13. Reference documentation: HTTP test cases
 
-The user requested that HTTP test-case documentation live in the site's reference, not the README. This is queued work; no website implementation or deployment is included in the README update.
+The user requested that HTTP test-case documentation live in the site's reference, not the README. The macOS PTY smoke runs the generated curl snippet and verifies the added case through snapshot replay. Live publication remains pending.
 
-- [ ] 13.1 Add an HTTP reference section at `/reference/#http-tests` for `POST http://127.0.0.1:6174/tests`, verified against `server/server.go` and its tests. Include a copyable curl example, required string fields `input` and `output` (empty strings allowed), one case per request, and the requirement for an active problem.
-- [ ] 13.2 Document response and lifecycle semantics: `201 {"added":true}` after installation in the TUI; `400` invalid input, `405` wrong method, `409` no problem, `413` body over 4 MiB, and `503` timeout/shutdown. Explain the five-second processing deadline, cancellation of an active run, verdict reset to NA, manual rerun with `r`, in-memory lifetime, and that requests expiring before processing do not add a case. Confirm all details against current source before publication.
+- [x] 13.1 Add an HTTP reference section at `/reference/#http-tests` for `POST http://127.0.0.1:6174/tests`, verified against `server/server.go` and its tests. Include a copyable curl example, required string fields `input` and `output` (empty strings allowed), one case per request, and the requirement for an active problem.
+- [x] 13.2 Document response and lifecycle semantics: `201 {"added":true}` after installation in the TUI; `400` invalid input, `405` wrong method, `409` no problem, `413` body over 4 MiB, and `503` timeout/shutdown. Explain the five-second processing deadline, cancellation of an active run, verdict reset to NA, manual rerun with `r`, in-memory lifetime, and that requests expiring before processing do not add a case. Confirm all details against current source before publication.
 - [ ] 13.3 Check the reference anchor, example and response descriptions against endpoint tests, run website checks, then publish and verify the new reference section on the live site.
