@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {withExtraCase} from '../practice.js';
+import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {languages,compiler} from '../content.mjs';
@@ -21,3 +22,28 @@ for(const [lang,l] of Object.entries(languages)){
   console.log(`${l.name}: sample and three boundary cases pass (${process.platform}).`);
  }finally{rmSync(dir,{recursive:true,force:true})}
 }
+
+// Follow the practice page through --init, the buggy edit and a downloaded case.
+// Judge in a disposable workspace with the real executable, never in the browser.
+const root = mkdtempSync(join(tmpdir(),'eitri-practice-'));
+try {
+  const binary = join(root,process.platform==='win32'?'eitri.exe':'eitri');
+  execFileSync('go',['build','-o',binary,'.']);
+  const run = (...args) => execFileSync(binary,args,{cwd:root,encoding:'utf8',timeout:30000});
+  run('--init','python');
+  assert.match(run('--problem','problem.json','--check'),/^AC · A\. Watermelon/);
+  const original = readFileSync(join(root,'4-A.py'),'utf8');
+  writeFileSync(join(root,'4-A.py'),'print("YES" if int(input()) % 2 == 0 else "NO")\n');
+  assert.throws(()=>run('--problem','problem.json','--check'), error=>{
+    assert.equal(error.status,1);
+    assert.match(error.stdout,/#2\s+WA.*line 1, column 1: expected 'N', got 'Y'/);
+    return true;
+  });
+  writeFileSync(join(root,'4-A.py'),original);
+  const problem = JSON.parse(readFileSync('website/dist/watermelon.json','utf8'));
+  writeFileSync(join(root,'practice.json'),JSON.stringify(withExtraCase(problem,4)));
+  const report = JSON.parse(run('--problem','practice.json','--check','--json'));
+  assert.equal(report.status,'AC');
+  assert.equal(report.cases.length,4);
+  console.log('Practice: real CLI passed starter → wrong answer → diagnosis → four-case replay.');
+} finally { rmSync(root,{recursive:true,force:true}); }

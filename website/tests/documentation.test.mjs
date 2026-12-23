@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {fields,helpers} from '../reference.mjs';
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
-const routes=['/','/get-started/','/setups/','/handbook/','/reference/'];
+const routes=['/','/get-started/','/practice/','/setups/','/handbook/','/reference/'];
 const pages=new Map(routes.map(r=>[r,readFileSync(join(root,r,'index.html'),'utf8')]));
 test('every local page, section and asset link resolves in portable output',()=>{
  for(const [route,html] of pages){

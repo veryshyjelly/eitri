@@ -1,0 +1,56 @@
+/* Practice uses the site's type and palette in both themes. */
+.experiment,.lab-step,.practice-panel {
+  display:grid;
+  grid-template-columns:minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items:center;
+  gap:clamp(32px,6vw,86px);
+  padding-block:clamp(38px,6vw,82px);
+}
+.practice h1 {font-size:clamp(30px,4vw,50px)}
+.practice h1 span,.practice a:not(.button),.practice-panel a:not(.button) {color:var(--accent)}
+.practice p:not(.eyebrow,.lead,#diagnosis),.practice li,.practice-panel p:not(.eyebrow) {font-size:14px;line-height:1.85;color:var(--muted)}
+.practice .lab-note {margin-top:20px}
+.practice kbd,.case-trail kbd {display:inline-block;min-width:2em;text-align:center;border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;color:var(--text);background:var(--surface);font-size:13px}
+.bench {background:var(--code);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 18px 50px #0001}
+.bench-label,.bench fieldset,#diagnosis {padding:18px clamp(12px,2vw,26px)}
+.bench-label {display:flex;justify-content:space-between;background:var(--surface);font-size:13px;border-bottom:1px solid var(--line)}
+.bench-label strong {color:var(--green)}
+.bench fieldset {border:0;margin:18px 0 0;min-width:0;padding-block:6px 14px}
+.bench legend {font-size:12px;color:var(--muted)}
+.bench label {display:inline-flex;gap:6px;align-items:center;padding:7px 12px 7px 0;font-size:14px;cursor:pointer}
+.bench input {margin:0;accent-color:var(--accent);width:16px;height:16px}
+.bench table {width:100%;border-collapse:collapse;text-align:center;font:14px/1.5 var(--font-code,monospace)}
+.bench td,.bench th {border:0;border-block:1px solid var(--line);padding:12px 4px;text-align:center}
+.bench thead th {color:var(--muted);font-size:12px;background:var(--surface)}
+.bench td:last-child {color:var(--green);font-weight:650}
+.bench .miss {background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.bench .miss td {color:var(--accent)}
+.bench caption {caption-side:bottom;font-size:11px;color:var(--muted);padding:14px 10px 0}
+#diagnosis {margin:0;font:13px/1.5 var(--font-code,monospace);text-align:center}
+.practice-nav {display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px;border-block:1px solid var(--line);padding:16px 0;font-size:13px}
+.practice-nav a {padding:4px}
+.lab-step {align-items:start;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.lab-step>div {min-width:0}
+.lab-step h2 {font-size:clamp(25px,3vw,35px)}
+.lab-step details {font-size:14px}
+.lab-step summary {cursor:pointer;line-height:1.6}
+.lab-step input,.lab-step select {background:var(--bg);color:var(--text);border:1px solid var(--muted);padding:8px 12px;border-radius:5px;min-height:42px}
+.lab-step label {font-size:14px;font-weight:600}
+#choose-starter:not([hidden]) {display:flex;align-items:center;gap:18px}
+#choose-starter:not([hidden])~article h3 {display:none}
+#builder {padding:20px;background:var(--surface);border-radius:8px;margin-bottom:18px}
+#builder input {display:block;width:8em;margin-top:8px}
+#builder a {max-width:100%;text-align:center}
+.steps-list {padding-left:24px}
+.steps-list li {margin-block:14px;padding-left:6px}
+.practice [hidden] {display:none!important}
+.case-trail {list-style:none;padding:0;margin:0}
+.case-trail li {display:grid;gap:10px;grid-template-columns:60px 1fr;align-items:center;padding:18px 0;border-bottom:1px solid var(--line);font-size:14px}
+.case-trail li:first-child {border-top:1px solid var(--line)}
+.case-trail small {display:block;font-size:12px;color:var(--muted);margin-top:6px}
+.practice-link {display:block;margin-top:18px;font-size:14px;color:var(--accent)}
+@media(max-width:760px){
+  .experiment,.lab-step,.practice-panel {grid-template-columns:minmax(0,1fr);gap:20px}
+  .bench label {font-size:13px}
+  .practice-nav {font-size:12px;gap:4px}
+}

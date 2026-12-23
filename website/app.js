@@ -11,6 +11,7 @@ const language=document.querySelector('#lang');if(language){
  const os=document.querySelector('#os'),variants=[...document.querySelectorAll('.variant')],go=[...document.querySelectorAll('[data-go]')],prev=document.querySelector('#previous'),next=document.querySelector('#next'),toggle=document.querySelector('#show-all');
  function render(focus=false){
   const value=selection(location.search);language.value=value.lang;os.value=value.os;
+  document.querySelector('#practice-link').href=`/practice/?lang=${value.lang}&os=${value.os}`;
   for(const v of variants){const active=v.dataset.lang===value.lang&&v.dataset.os===value.os;v.hidden=!active;for(const s of v.querySelectorAll('.step'))s.hidden=!all&&Number(s.dataset.step)!==step}
   for(const b of go){if(Number(b.dataset.go)===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')}
   prev.disabled=step===0;next.disabled=step===6;document.querySelector('#step-count').textContent=all?'All 7 steps':`${step+1} / 7`;
