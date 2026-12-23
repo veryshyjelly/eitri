@@ -50,7 +50,17 @@ Requires [Go](https://go.dev/dl/) **1.25.11 or newer**:
 go install github.com/veryshyjelly/eitri@latest
 ```
 
-You will also need your language's compiler or runtime and the Competitive Companion browser extension. The [first-run guide](https://eitri.veryshyjelly.in/get-started/) covers these prerequisites and provides a complete workspace and configuration.
+You also need your language’s compiler or runtime. The browser workflow uses the Competitive Companion extension. The [first-run guide](https://eitri.veryshyjelly.in/get-started/) covers these prerequisites and provides a complete workspace and configuration.
+
+## Try it without a browser
+
+The replay features below are in this checkout; an older packaged version may not have them. With Go 1.25.11+ and Python 3 on `PATH`, run these commands from the repository root:
+
+```sh
+go run . --root examples/watermelon --config examples/watermelon/eitri.yml --problem examples/watermelon/problem.json --check
+```
+
+Expect `AC` for three cases, including the easily missed weight `2`. Drop `--check` to open the [same problem](examples/watermelon/problem.json) in the terminal. Press `r` to run, or edit [4-A.py](examples/watermelon/4-A.py) and save. Try removing `weight >= 4 and` and press `d` to find the failure. On Windows, change `python3` in the example YAML to `python` if needed.
 
 ## Your first problem
 
@@ -63,6 +73,21 @@ You will also need your language's compiler or runtime and the Competitive Compa
 If you run `eitri` without a configuration, it offers to write a starter and then exits. Adjust the configuration and create its referenced files before starting Eitri again. Automatic file creation and editor launch depend on your configuration.
 
 For optional browser submission automation, see [cp-submit](https://github.com/veryshyjelly/cp-submit) for CSES, AtCoder, and Codeforces. Read the [integration notes](https://eitri.veryshyjelly.in/handbook/#submission) before enabling it, including compatibility limits and the manual fallback.
+
+## Keep and replay a tricky case
+
+Use `[` / `]` to revisit the last 20 incoming problems in arrival order, including contests. Switching keeps sample inputs and custom cases, cancels the old run, and prepares the selected file again. Results are deliberately not reused. Press `a` to add a case, then `s` to save the current set **before quitting**. The header shows the new path under `.eitri/` in the workspace. Repeat saves get numbered filenames, never overwrite previous snapshots, and are not automatic.
+
+```sh
+# From a configured workspace; substitute the filename shown after saving.
+eitri --problem .eitri/4-A.py.json
+eitri --problem .eitri/4-A.py.json --check --json
+```
+
+- `--problem FILE` reads one Competitive Companion JSON problem (up to 4 MiB). Neither offline mode binds a port. The TUI still honors `create_file`, `editor` and `run_on_save` and can copy to the clipboard. Browser submission needs live mode.
+- `--check` judges the **existing** source once, without the picker, editor or watcher. Use `--problem -` for stdin. Only a successful, nonempty all-AC run exits 0. Interactive problems aren't judged. `--json` writes one object with `name`, `status`, ordered `cases` (one-based `case`, `status`, `seconds`, optional `memoryKiB` and `detail`) and optional `error`. Invalid input or setup can fail on stderr without a report.
+- Snapshots contain problem metadata, inputs and expected outputs, not your program or its results. Keep the workspace config and source, and review URLs and cases before sharing. The URL must match a filename rule. `--problem` and `--config` paths are relative to the current directory, not `--root`.
+- **Migration:** generated solution paths must stay inside `--root`. If a filename rule points elsewhere, choose the containing workspace with `--root` and adjust the rule and other relative paths. Avoid absolute or escaping symlinks in solution paths. Configured template and library inputs may still be absolute. Each sample needs string `input` and `output` fields; use `""` for an empty stream.
 
 ## Go deeper
 
@@ -83,13 +108,16 @@ Run `eitri --help` for all options. Use `--config <file>` to select a configurat
 | `r` | Run samples |
 | `c` | Copy the prepared solution |
 | `a` | Add a custom test case |
+| `d` | Jump to the next failure and show the first difference or error pane |
+| `s` | Save a new problem snapshot, including custom tests |
+| `[` / `]` | Previous / next problem in the session |
 | `f` | Create the solution file from its template |
 | `Tab` / `Shift+Tab` | Next / previous test case |
 | `1`–`4` | Switch input, answer, output, and error views |
 | `?` | Show all keybindings |
 | `q` / `Esc` | Quit |
 
-Sample tests are local feedback, not the judge's final verdict. Comparison trims whitespace at the ends of the complete output; internal whitespace remains significant. Programs run with your user permissions, and temporary build directories are not a security sandbox. Memory usage is informational, not an enforced limit.
+Sample tests are local feedback, not the judge's final verdict. Comparison trims whitespace at the ends of the complete output; internal whitespace remains significant. Difference positions count lines and Unicode code points after trimming, starting at 1. Output limits are 4 MiB per process stream and 32 MiB combined across samples; a stopped run leaves unchecked cases unjudged. Programs run with your user permissions, and temporary build directories are not a security sandbox. Memory usage is informational, not an enforced limit.
 
 ## Help and contributions
 
