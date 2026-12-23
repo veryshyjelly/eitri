@@ -31,6 +31,38 @@ jobs:
           python-version: '3.x'
       - run: python -m unittest discover -s scripts -p 'test_*.py'
 
+      - uses: actions/setup-node@v7
+        if: runner.os == 'macOS'
+        with:
+          node-version: '24'
+      - name: Test live intake, keyboard export and offline replay in a terminal
+        if: runner.os == 'macOS'
+        run: |
+          node website/build.mjs
+          python3 website/tests/smoke.py
+
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install the missing starter compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ocaml
+      - name: Test the CLI on stable Go as well as the go.mod matrix
+        run: go test ./...
+      - name: Verify generated pages, toolchains, handbook and offline exercise
+        run: npm --prefix website test
+
   packaging:
     runs-on: ubuntu-latest
     steps:
