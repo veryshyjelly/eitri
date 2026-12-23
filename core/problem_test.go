@@ -126,3 +126,13 @@ func TestSnapshotBound(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCaseCountBudget(t *testing.T) {
+	for _, n := range []int{MaxTests, MaxTests + 1} {
+		tests := strings.Repeat(`{"input":"","output":""},`, n)
+		info, err := ReadProblem(strings.NewReader(`{"name":"A","url":"https://example.com","tests":[` + strings.TrimSuffix(tests, ",") + `]}`))
+		if n == MaxTests && (err != nil || len(info.Tests) != n) || n > MaxTests && !errors.Is(err, ErrTooManyTests) {
+			t.Fatalf("%d tests: %v", n, err)
+		}
+	}
+}

@@ -15,7 +15,9 @@ import (
 )
 
 const MaxProblemBytes = 4 << 20
+const MaxTests = 1000
 
+var ErrTooManyTests = errors.New("problem exceeds 1000 cases")
 var ErrProblemTooLarge = errors.New("problem exceeds 4 MiB")
 
 // UnmarshalJSON distinguishes an intentionally empty stream from a missing
@@ -58,6 +60,9 @@ func ReadProblem(r io.Reader) (Info, error) {
 	if info.TimeLimit > uint64(24*time.Hour/time.Millisecond) {
 		return Info{}, errors.New("problem time limit exceeds 24 hours")
 	}
+	if len(info.Tests) > MaxTests {
+		return Info{}, ErrTooManyTests
+	}
 	return info, nil
 }
 
@@ -87,6 +92,44 @@ func (app App) Info() Info {
 	return info
 }
 
+// CheckAddition bounds even empty cases. Use the compact snapshot encoding so
+// accepted additions remain exportable, including quotes and control characters.
+func (app App) CheckAddition(test Test) error {
+	if len(app.Tests) >= MaxTests {
+		return ErrTooManyTests
+	}
+	if len(test.Input)+len(test.Output) > MaxProblemBytes {
+		return ErrProblemTooLarge
+	}
+	info := app.Info()
+	info.Tests = append(info.Tests, test)
+	_, err := encodeProblem(info, false)
+	return err
+}
+
+func encodeProblem(info Info, pretty bool) ([]byte, error) {
+	var data bytes.Buffer
+	encoder := json.NewEncoder(&data)
+	encoder.SetEscapeHTML(false)
+	if pretty {
+		encoder.SetIndent("", "  ")
+	}
+	if err := encoder.Encode(info); err != nil {
+		return nil, err
+	}
+	if data.Len() > MaxProblemBytes {
+		if pretty {
+			return encodeProblem(info, false)
+		}
+		// The encoder appends one optional newline.
+		if data.Len() == MaxProblemBytes+1 {
+			return data.Bytes()[:MaxProblemBytes], nil
+		}
+		return nil, ErrProblemTooLarge
+	}
+	return data.Bytes(), nil
+}
+
 // SaveProblem writes a new, private snapshot. Never replace a previous snapshot
 // (it may have been edited by hand), even when source basenames coincide.
 func (app App) SaveProblem() (string, error) {
@@ -94,22 +137,9 @@ func (app App) SaveProblem() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var data bytes.Buffer
-	encoder := json.NewEncoder(&data)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(app.Info()); err != nil {
+	data, err := encodeProblem(app.Info(), true)
+	if err != nil {
 		return "", err
-	}
-	if data.Len() > MaxProblemBytes {
-		var compact bytes.Buffer
-		if err := json.Compact(&compact, data.Bytes()); err != nil {
-			return "", err
-		}
-		if compact.Len() > MaxProblemBytes {
-			return "", ErrProblemTooLarge
-		}
-		data = compact
 	}
 	root, err := os.OpenRoot(app.Root)
 	if err != nil {
@@ -133,7 +163,7 @@ func (app App) SaveProblem() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		_, err = f.Write(data.Bytes())
+		_, err = f.Write(data)
 		if err = errors.Join(err, f.Close()); err != nil {
 			_ = root.Remove(path)
 			return "", err

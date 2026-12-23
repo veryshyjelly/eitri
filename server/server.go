@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -59,7 +61,34 @@ func New(addr string, deliver func(context.Context, core.Info) error, addTest fu
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(submissions.take())
 	})
-	return &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	return &http.Server{Addr: addr, Handler: localClients(addr, mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+}
+
+// The extension and scripts are local clients, not arbitrary web pages. Guard
+// GET too: /submit consumes a pending solution, so even a read changes state.
+// These browser signals are not authentication against other local processes.
+func localClients(addr string, next http.Handler) http.Handler {
+	_, port, _ := net.SplitHostPort(addr)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if port != "" && r.Host != addr && r.Host != "localhost:"+port {
+			http.Error(w, "invalid local host", http.StatusForbidden)
+			return
+		}
+		origin := r.Header.Get("Origin")
+		site := r.Header.Get("Sec-Fetch-Site")
+		if origin != "" {
+			u, err := url.Parse(origin)
+			if err != nil || u.Host == "" || u.User != nil || u.Path != "" || (u.Scheme != "chrome-extension" && u.Scheme != "moz-extension" && u.Scheme != "safari-web-extension" && origin != "http://"+r.Host) {
+				http.Error(w, "web origin not allowed", http.StatusForbidden)
+				return
+			}
+		} else if site == "cross-site" || site == "same-site" {
+			http.Error(w, "cross-site request not allowed", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func HandleData(deliver func(context.Context, core.Info) error) http.HandlerFunc {
@@ -76,7 +105,7 @@ func HandleData(deliver func(context.Context, core.Info) error) http.HandlerFunc
 		data, err := core.ReadProblem(r.Body)
 		if err != nil {
 			status := http.StatusBadRequest
-			if errors.Is(err, core.ErrProblemTooLarge) {
+			if errors.Is(err, core.ErrProblemTooLarge) || errors.Is(err, core.ErrTooManyTests) {
 				status = http.StatusRequestEntityTooLarge
 			}
 			http.Error(w, err.Error(), status)
@@ -106,7 +135,9 @@ func HandleAddTest(addTest func(context.Context, core.Test) error) http.HandlerF
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		if err := addTest(ctx, data); err != nil {
-			if errors.Is(err, core.ErrNoProblem) {
+			if errors.Is(err, core.ErrTooManyTests) || errors.Is(err, core.ErrProblemTooLarge) {
+				http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+			} else if errors.Is(err, core.ErrNoProblem) {
 				http.Error(w, err.Error(), http.StatusConflict)
 			} else {
 				http.Error(w, "test case intake unavailable", http.StatusServiceUnavailable)

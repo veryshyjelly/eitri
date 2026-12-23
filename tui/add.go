@@ -75,7 +75,12 @@ func (m *AddTestCase) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.form, cmd = m.form.Update(msg)
 
 	if m.form.(*huh.Form).State == huh.StateCompleted {
-		return m.parent.addTestCase(core.Test{Input: m.input, Output: m.output}), nil
+		test := core.Test{Input: m.input, Output: m.output}
+		if err := m.parent.CheckAddition(test); err != nil {
+			m.parent.errorText = err.Error()
+			return m.parent, nil
+		}
+		return m.parent.addTestCase(test), nil
 	}
 
 	return m, cmd

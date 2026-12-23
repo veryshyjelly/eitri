@@ -189,3 +189,39 @@ func TestGracefulShutdown(t *testing.T) {
 		t.Fatalf("serve: %v", err)
 	}
 }
+
+func TestLocalBrowserBoundary(t *testing.T) {
+	submissions := &Submissions{}
+	submissions.Publish(Submission{SourceCode: "private"})
+	srv := New("127.0.0.1:6174", func(context.Context, core.Info) error { return nil }, func(context.Context, core.Test) error { return core.ErrTooManyTests }, submissions)
+	for _, tc := range []struct {
+		path, method, host, origin, site string
+		want                             int
+	}{
+		{"/submit", "GET", "other.example:6174", "", "", 403},
+		{"/submit", "GET", "localhost:6174", "", "cross-site", 403},
+		{"/submit", "GET", "localhost:6174", "https://other.example", "", 403},
+		{"/", "POST", "localhost:6174", "null", "", 403},
+		{"/", "POST", "127.0.0.1:6174", "chrome-extension://example", "cross-site", 200},
+		{"/", "POST", "localhost:6174", "moz-extension://example", "", 200},
+		{"/tests", "POST", "localhost:6174", "", "", 413},
+		{"/submit", "GET", "localhost:6174", "", "none", 200},
+	} {
+		body := validPayload
+		if tc.path == "/tests" {
+			body = `{"input":"1","output":"2"}`
+		}
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(body))
+		req.Host = tc.host
+		req.Header.Set("Origin", tc.origin)
+		req.Header.Set("Sec-Fetch-Site", tc.site)
+		w := httptest.NewRecorder()
+		srv.Handler.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%+v: %d", tc, w.Code)
+		}
+		if tc.path == "/submit" && tc.want == 200 && !strings.Contains(w.Body.String(), "private") {
+			t.Fatal("blocked request consumed submission")
+		}
+	}
+}

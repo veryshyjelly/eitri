@@ -120,3 +120,18 @@ func TestTerminalDataIsNotMarkup(t *testing.T) {
 		t.Fatal(view)
 	}
 }
+
+func TestAdditionLimitPreservesVerdict(t *testing.T) {
+	m := testModel(t)
+	m.Status = core.Accepted
+	id := m.generation
+	for _, tests := range [][]core.Testcase{make([]core.Testcase, core.MaxTests), {{Input: strings.Repeat("\n", core.MaxProblemBytes/2)}}} {
+		m.Tests = tests
+		reply := make(chan error, 1)
+		updated, _ := m.Update(AddTestCaseRequest{Context: t.Context(), Reply: reply})
+		got := updated.(Model)
+		if <-reply == nil || got.Status != core.Accepted || got.generation != id || len(got.Tests) != len(tests) {
+			t.Fatal("over-budget case invalidated active run")
+		}
+	}
+}

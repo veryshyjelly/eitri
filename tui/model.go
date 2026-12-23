@@ -245,6 +245,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			err = core.ErrNoProblem
 		}
 		if err == nil {
+			err = m.CheckAddition(msg.Test)
+		}
+		if err == nil {
 			m = m.addTestCase(msg.Test)
 		}
 		msg.Reply <- err
