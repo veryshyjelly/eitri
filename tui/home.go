@@ -37,8 +37,7 @@ func (m Model) View() tea.View {
 	return v
 }
 
-// renderHeader renders the top header layer containing the current problem's title,
-// styled and constrained to the terminal width.
+// renderHeader shows the problem title and any config reload notice on separate lines.
 func (m Model) renderHeader() *lipgloss.Layer {
 	title := m.Title
 	if len(m.history) > 1 {
@@ -72,7 +71,11 @@ func (m Model) renderHeader() *lipgloss.Layer {
 		hint = "watching   " + hint
 	}
 	layer := lipgloss.NewLayer(content)
-	if lipgloss.Width(hint) <= m.width {
+	if m.reloadNotice != "" {
+		notice := labelStyle.Width(m.width).MaxWidth(m.width).MaxHeight(1).
+			AlignHorizontal(lipgloss.Center).Render(display.Plain(m.reloadNotice))
+		layer.AddLayers(lipgloss.NewLayer(notice).Y(1))
+	} else if lipgloss.Width(hint) <= m.width {
 		layer.AddLayers(lipgloss.NewLayer(labelStyle.Render(hint)).Y(1).X((m.width - lipgloss.Width(hint)) / 2))
 	}
 	if m.fileChanged {

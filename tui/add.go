@@ -65,7 +65,7 @@ func (m *AddTestCase) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg.(type) {
 	case core.Info:
 		return m.parent.Update(msg)
-	case AddTestCaseRequest, savedProblem, runResult, prepared, copyResult, clipboardResult, operationError, watcher.Selected, watcher.Changed, watcher.Error, tea.WindowSizeMsg:
+	case AddTestCaseRequest, savedProblem, reloadResult, runResult, prepared, copyResult, clipboardResult, operationError, watcher.Selected, watcher.Changed, watcher.Error, tea.WindowSizeMsg:
 		parent, cmd := m.parent.Update(msg)
 		m.parent = parent.(Model)
 		return m, cmd

@@ -73,7 +73,11 @@ func run(cli CLI) error {
 	if cli.Problem == "-" && !cli.Check {
 		return errors.New("reading --problem from stdin requires --check")
 	}
-	cfg, err := config.ReadConfig(cli.Config)
+	configPath, err := filepath.Abs(cli.Config)
+	if err != nil {
+		return fmt.Errorf("resolve config path: %w", err)
+	}
+	cfg, err := config.ReadConfig(configPath)
 	if os.IsNotExist(err) && cli.Problem == "" {
 		return createStarter(cli.Config, cli.Root)
 	}
@@ -84,7 +88,7 @@ func run(cli CLI) error {
 	if err != nil {
 		return err
 	}
-	if err := config.Validate(cfg, root, cli.Config); err != nil {
+	if err := config.Validate(cfg, root, configPath); err != nil {
 		return err
 	}
 	var info core.Info
@@ -118,7 +122,7 @@ func run(cli CLI) error {
 	if cli.Vertical {
 		orientation = tui.Vertical
 	}
-	model := tui.NewModel(ctx, root, cfg, orientation, watch, submissions)
+	model := tui.NewModel(ctx, root, configPath, cfg, orientation, watch, submissions)
 	defer model.Close()
 	p := tea.NewProgram(tui.NewSplash(model), tea.WithContext(ctx))
 	var wg sync.WaitGroup

@@ -20,7 +20,7 @@ import (
 
 func testModel(t *testing.T) Model {
 	t.Helper()
-	m := NewModel(context.Background(), t.TempDir(), config.Config{Filename: config.Filename{Rules: []config.Rule{{Site: "example.com", Regex: `/(\w+)$`, Template: `{{index .Captures 1}}.txt`}}}}, Horizontal, watcher.New(), &server.Submissions{})
+	m := NewModel(context.Background(), t.TempDir(), "", config.Config{Filename: config.Filename{Rules: []config.Rule{{Site: "example.com", Regex: `/(\w+)$`, Template: `{{index .Captures 1}}.txt`}}}}, Horizontal, watcher.New(), &server.Submissions{})
 	t.Cleanup(m.Close)
 	m = m.setProblem(core.Info{Name: "One", Url: "https://example.com/one", Tests: []core.Test{{Input: "1", Output: "one"}, {Input: "2", Output: "two"}}})
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
@@ -218,7 +218,7 @@ func TestTasksSerializeCancelAndClose(t *testing.T) {
 
 func TestParentCancellationReachesCommands(t *testing.T) {
 	parent, cancel := context.WithCancel(context.Background())
-	m := NewModel(parent, t.TempDir(), config.Config{}, Horizontal, watcher.New(), &server.Submissions{})
+	m := NewModel(parent, t.TempDir(), "", config.Config{}, Horizontal, watcher.New(), &server.Submissions{})
 	defer m.Close()
 	cancel()
 	if !errors.Is(m.problemCtx.Err(), context.Canceled) {

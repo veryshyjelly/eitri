@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/veryshyjelly/eitri/config"
 	"github.com/veryshyjelly/eitri/core"
 )
 
@@ -13,14 +14,20 @@ import (
 // contest batch. Only the active problem owns outputs, a watcher and jobs.
 const historySize = 20
 
+// A reload may change routing for new arrivals, never for an open solution.
+type sessionProblem struct {
+	info     core.Info
+	filename config.Filename
+}
+
 func (m Model) setProblem(info core.Info) Model {
 	if len(m.history) > 0 {
-		m.history[m.active] = m.Info()
+		m.history[m.active].info = m.Info()
 	}
 	if len(m.history) == historySize {
 		m.history = slices.Delete(m.history, 0, 1)
 	}
-	m.history = append(m.history, info)
+	m.history = append(m.history, sessionProblem{info: info, filename: m.Config.Filename})
 	m.active = len(m.history) - 1
 	m.App = m.App.WithProblem(info)
 	m.index = 0
@@ -31,9 +38,9 @@ func (m Model) switchProblem(delta int) (Model, tea.Cmd) {
 	if len(m.history) < 2 {
 		return m, nil
 	}
-	m.history[m.active] = m.Info()
+	m.history[m.active].info = m.Info()
 	m.active = (m.active + delta + len(m.history)) % len(m.history)
-	m.App = m.App.WithProblem(m.history[m.active])
+	m.App = m.App.WithProblem(m.history[m.active].info)
 	m.index = 0
 	return m.activate()
 }
@@ -57,7 +64,7 @@ type savedProblem struct {
 }
 
 func (m Model) saveProblem() tea.Cmd {
-	app, id := m.App, m.problemID
+	app, id := m.problemApp(), m.problemID
 	return func() tea.Msg {
 		return m.tasks.do(m.tasks.ctx, func(context.Context) tea.Msg {
 			path, err := app.SaveProblem()

@@ -48,7 +48,7 @@ func TestProblemLifecycle(t *testing.T) {
 	watch := watcher.New()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	m := NewModel(ctx, root, cfg, Horizontal, watch, submissions)
+	m := NewModel(ctx, root, "", cfg, Horizontal, watch, submissions)
 	defer m.Close()
 	copied := make(chan string, 1)
 	m.writeClipboard = func(_ context.Context, text string) error { copied <- text; return nil }

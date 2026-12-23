@@ -1,16 +1,16 @@
 {
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Competitive programming companion for the terminal",
   "homepage": "https://github.com/veryshyjelly/eitri",
   "license": "GPL-2.0-only",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/veryshyjelly/eitri/releases/download/v1.1.1/eitri_1.1.1_windows_amd64.zip",
-      "hash": "27e6d8568dbbb353cf8bbb29159437d2b232f9639bdbaec1d03f558e13156d83"
+      "url": "https://github.com/veryshyjelly/eitri/releases/download/v1.2.0/eitri_1.2.0_windows_amd64.zip",
+      "hash": "c0cddd144a0b8cfa9c121eda685f46c75d4a50fe5d69f63946cdd72d990ed007"
     },
     "arm64": {
-      "url": "https://github.com/veryshyjelly/eitri/releases/download/v1.1.1/eitri_1.1.1_windows_arm64.zip",
-      "hash": "dfeb4b4ca8832e46935129e2ff517a94e093923f970fd6482ce14512e026082a"
+      "url": "https://github.com/veryshyjelly/eitri/releases/download/v1.2.0/eitri_1.2.0_windows_arm64.zip",
+      "hash": "6ea1d3fa4907e6f5dbc57fd2646bd057e97721214d0cca9af9f64445eeed4ebc"
     }
   },
   "bin": "eitri.exe"

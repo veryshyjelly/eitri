@@ -9,6 +9,7 @@ type KeyMap struct {
 	Diagnose         key.Binding
 	Quit             key.Binding
 	Run              key.Binding
+	ReloadConfig     key.Binding
 	CreateFile       key.Binding
 	CopyFile         key.Binding
 	AddCase          key.Binding
@@ -35,7 +36,7 @@ func (k KeyMap) ShortHelp() []key.Binding {
 // for the Bubble Tea help bubble's expanded, full-screen view.
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{k.Quit, k.Run, k.CreateFile, k.CopyFile, k.AddCase, k.SaveProblem, k.Diagnose},
+		{k.Quit, k.Run, k.ReloadConfig, k.CreateFile, k.CopyFile, k.AddCase, k.SaveProblem, k.Diagnose},
 		{k.InputAnswer, k.InputOutput, k.InputError, k.AnswerOutput, k.PreviousCase, k.NextCase, k.Help},
 		{k.PreviousProblem, k.NextProblem, k.HorizontalLayout, k.VerticalLayout},
 	}
@@ -50,6 +51,8 @@ var DefaultKeyMap = KeyMap{
 		key.WithHelp("q/⎋", "quit")),
 	Run: key.NewBinding(key.WithKeys("r", "ctrl+'"),
 		key.WithHelp("r/⌃'", "run")),
+	ReloadConfig: key.NewBinding(key.WithKeys("R", "shift+r"),
+		key.WithHelp("R", "reload config")),
 	CreateFile: key.NewBinding(key.WithKeys("f"),
 		key.WithHelp("f", "create file")),
 	CopyFile: key.NewBinding(key.WithKeys("c", "ctrl+c"),

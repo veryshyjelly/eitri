@@ -78,6 +78,8 @@ func (s Splash) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch {
 		case key.Matches(msg, DefaultKeyMap.Quit):
 			return s, tea.Quit
+		case key.Matches(msg, DefaultKeyMap.ReloadConfig):
+			s.home, cmd = s.home.Update(msg)
 		case key.Matches(msg, DefaultKeyMap.Help):
 			h := Help{parent: s, height: max(1, s.height-2), width: max(1, s.width-2)}
 			return h, nil
@@ -88,7 +90,7 @@ func (s Splash) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		s.home, cmd = s.home.Update(msg)
 	case core.Info:
 		return s.home.Update(msg)
-	case AddTestCaseRequest:
+	case AddTestCaseRequest, reloadResult:
 		s.home, cmd = s.home.Update(msg)
 	}
 	return s, cmd
@@ -101,8 +103,11 @@ func (s Splash) View() tea.View {
 	width, height := max(1, terminalWidth-2), max(1, terminalHeight-2)
 	prompt := splashPromptStyle.Width(width).Align(lipgloss.Center).
 		Render("Select a problem from Competitive Companion")
-	hints := splashHintStyle.Width(width).Align(lipgloss.Center).
-		Render("? help    ·    q quit")
+	hint := "? help    ·    R reload config    ·    q quit"
+	if home, ok := s.home.(Model); ok && home.reloadNotice != "" {
+		hint = home.reloadNotice
+	}
+	hints := splashHintStyle.Width(width).MaxWidth(width).MaxHeight(1).Align(lipgloss.Center).Render(hint)
 	title := lipgloss.NewStyle().Foreground(lipgloss.Color("#CBA6F7")).Render("EITRI")
 	dashboard := prompt
 	for _, candidate := range []string{
