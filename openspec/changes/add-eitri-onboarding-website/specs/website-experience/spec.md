@@ -49,7 +49,7 @@ The homepage explanation, navigation, complete walkthroughs, language/toolchain 
 
 ### Requirement: Support independent static pages
 
-The website SHALL expose the homepage at `/`, Get started at `/get-started/`, Languages & toolchains at `/setups/`, How Eitri works at `/handbook/`, and Configuration reference at `/reference/`, with distinct titles/descriptions, favicon, and social preview metadata. All pages SHALL be directly accessible through consistent navigation. Documentation pages SHALL provide tables of contents and stable section anchors.
+The website SHALL expose the homepage at `/`, Get started at `/get-started/`, offline practice at `/practice/`, Languages & toolchains at `/setups/`, How Eitri works at `/handbook/`, and Configuration reference at `/reference/`, with distinct titles/descriptions, favicon, and social preview metadata. All pages SHALL be directly accessible through consistent navigation. Documentation pages SHALL provide tables of contents and stable section anchors.
 
 #### Scenario: Open the guide directly
 - **WHEN** a visitor loads `/get-started/` without first visiting the homepage
@@ -81,7 +81,7 @@ Setup, handbook, and reference section URLs SHALL load directly with their asset
 
 ### Requirement: Publish the authorized production domain
 
-The production website SHALL be served over HTTPS at eitri.veryshyjelly.in using the user's Cloudflare account. It SHALL preserve all five routes, use production canonical/social URLs, exclude test fixtures from uploaded assets, and provide a custom 404 page and sitemap. It SHALL NOT alter unrelated hostnames.
+The production website SHALL be served over HTTPS at eitri.veryshyjelly.in using the user's Cloudflare account. It SHALL preserve all six routes, use production canonical/social URLs, exclude test fixtures from uploaded assets, and provide a custom 404 page and sitemap. It SHALL NOT alter unrelated hostnames.
 
 #### Scenario: Visit the published website
 

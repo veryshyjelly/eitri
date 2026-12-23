@@ -139,3 +139,27 @@ The website SHALL provide `/reference/` documenting every current YAML field, av
 - **WHEN** a visitor opens an anchored reference entry
 - **THEN** they can determine where the setting applies and how to use it correctly
 - **AND** links connect it to relevant handbook explanations and configuration concepts
+
+### Requirement: Teach reproducible offline practice
+
+The static `/practice/` page SHALL show how to initialize a workspace, diagnose the Watermelon boundary failure and replay a saved snapshot with `--check --json`. The page SHALL distinguish its illustrative preview from actual local execution and provide the original problem without JavaScript.
+
+#### Scenario: Keep an extra case
+
+- **WHEN** a visitor chooses an integer weight from 1 through 100
+- **THEN** the browser can generate a downloadable problem with the original cases and one extra expected answer without sending any data to a server
+- **AND** the resulting problem can be checked against the initialized solution
+
+### Requirement: Share a specific step and find reference entries
+
+The live setup guide SHALL restore the active step and display mode from its URL. Documentation SHALL provide local section search as an enhancement without hiding the original content. The reference SHALL describe the CLI, JSON reports and live HTTP test-case contract.
+
+#### Scenario: Resume a setup step
+
+- **WHEN** a visitor opens a link with valid language, platform and step selections
+- **THEN** the selected instructions are visible and Back restores the previous selection
+
+#### Scenario: Find a runtime option
+
+- **WHEN** a visitor searches the reference for `--json`
+- **THEN** a link takes them to CLI usage without requesting a remote index

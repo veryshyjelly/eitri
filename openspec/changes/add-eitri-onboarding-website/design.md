@@ -110,3 +110,9 @@ Source inspection confirms polling of `http://localhost:6174/submit` and handler
 ## Authorized Cloudflare publication follow-up
 
 The user subsequently requested publication to eitri.veryshyjelly.in through their Cloudflare account. This explicit request supersedes earlier local-only/deferred-deployment statements for that hostname. Use an assets-only Cloudflare Worker with a custom-domain route, automatic DNS/certificate provisioning, directory-index URLs and a custom 404. Do not add application runtime code, bindings or unrelated DNS changes. Disable workers.dev/preview URLs. Generate production canonical/social URLs, robots.txt and sitemap.xml; exclude fixture JSON with .assetsignore. Keep deployment settings in website/wrangler.jsonc and document build/deploy commands in AGENTS.md. Verify live HTTPS routes, assets, redirects and fixture exclusion after deployment.
+
+## Offline practice and documentation navigation
+
+`/practice/` demonstrates one fixed boundary mistake, not an in-browser judge. Read the example programs and three-case problem from `examples/watermelon/` during generation. Render a static comparison, terminal instructions and original JSON; optionally switch between two known conditions and construct a four-case download in memory. No server, submitted programs, telemetry or persistent user data. Test the downloaded format against the real CLI, not a second judge.
+
+Guide URLs use a one-based `step=1…7` and optional `view=all` alongside `lang` and `os`; preserve the original zero-based fragment targets for static articles. Search uses the current document’s sections, ordinary fragment links and plain text matching. No external index or client router. Keep HTTP instructions limited to commands that the visitor runs deliberately in a local terminal.

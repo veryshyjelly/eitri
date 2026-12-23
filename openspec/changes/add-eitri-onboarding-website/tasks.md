@@ -142,6 +142,14 @@ The user clarified that cp_x and personal scripts were provided to inform unders
 - Opened the production homepage in Zen and verified correct content/navigation and native workflow playback. No unrelated hostnames, sibling repositories or Go runtime source were changed. Remaining earlier manual/native-platform checks are still tracked separately.
 
 
+## Offline practice follow-up
+
+- [x] Generate `/practice/` from CLI examples, include it in navigation and sitemap, and retain an extension-free static walkthrough.
+- [x] Verify all 100 possible weights and the actual CLI flow: initial AC, intentional WA, first mismatch and four-case replay.
+- [x] Restore all 84 guide article links and one-step/all-step views. Check Back and in-page search in a browser.
+- [x] Check local overflow at 320, 768 and 1280 pixels in both themes across six pages and 404. This is a geometry check, not full visual or assistive-technology review.
+- [ ] After release and explicit authorization, verify the new routes, reference, downloads and guide links on the live domain.
+
 ## 13. Reference documentation: HTTP test cases
 
 The user requested that HTTP test-case documentation live in the site's reference, not the README. The macOS PTY smoke runs the generated curl snippet and verifies the added case through snapshot replay. Live publication remains pending.

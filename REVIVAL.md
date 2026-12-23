@@ -28,15 +28,20 @@ Go 1.25.11 clean build cache, tests and vet passed. Go 1.27.5 tests, race, vet, 
 
 The old macOS smoke failed on **both** binaries: file creation wasn't a watcher-ready signal and an undrained PTY could stall the UI. The test now drains until registration, verifies save-triggered AC, exports, checks offline with the live port occupied, and quits normally. Repeated passes plus separate first-run picker and offline WA/diff checks. Not verified: native Windows/Linux sessions, browser clicks, real clipboard/submission, or a GoReleaser publication.
 
+## Follow-up: first run and website
+
+- `eitri --init cpp|python|rust|ocaml` or the default picker creates a runnable four-file Codeforces workspace without replacing files. Advanced YAML-only options remain. All four initialized workspaces passed the real checker locally.
+- Problem intake and additions now stop at 1,000 cases. Additions must fit a 4 MiB compact snapshot. The live listener rejects nonlocal hosts and web-page origins, including on consuming GETs. Script and extension requests remain trusted, not authenticated. Test real browser versions before release.
+- Preview with `npm --prefix website run dev` → [Practice](http://127.0.0.1:4173/practice/). The exercise shares the actual starters, diagnoses an intentional WA and produces a replayable case. Walkthrough steps are shareable; the three long guides have local section search. The macOS PTY exercises the generated HTTP reference command and verifies two-case replay. The Node suite checks all 100 weights and 84 step links; the full site test also runs the Python exercise through the CLI.
+- Added stable Go and website checks on Linux and a macOS terminal smoke to CI. Local Go 1.25.11 and 1.27.5 tests/vet, current race run, cross-builds and website checks passed. Hosted CI, publication and real extension compatibility are pending.
+
 ## Next, in priority order
 
 | Area | Investment and trade-off | Success criterion |
 | --- | --- | --- |
-| P0 Essential repairs | Bound cumulative `/tests` intake and review local-client trust. Medium; avoid rejecting real Companion clients. | Repeated posts stay within a budget and return clear backpressure. |
-| P1 Developer experience | Run PTY smoke in macOS CI; add native Windows process-job checks. Medium; OS maintenance. | Detect missed saves and leaked descendants on target systems. |
-| P1 User experience | Offer a minimal runnable first-run starter, keeping advanced templates opt-in. Medium; maintain OS/toolchain variants. | First AC without hand-creating library directories. |
+| P0 Integration | Verify Companion and cp-submit origin and fetch metadata in actual browsers. | Live intake and polling work while web pages are rejected. |
+| P1 Developer experience | Verify the new CI jobs and add native Windows process-job checks. Medium; OS maintenance. | Detect missed saves and leaked descendants on target systems. |
 | P1 Architecture | Track the exact snippet dependencies of the active solution. Medium; avoid long-lived mutable caches. | Editing a used snippet invalidates a pending submission; unrelated edits do not. |
-| P2 Modernization | Test minimum and current Go versions in CI. Low effort, extra runner time. | Flag compatibility failures before release. |
 | P2 Performance | Profile sparse libraries at 1,000+ files before adding indexing. Medium; cache invalidation is costly. | Lower end-to-end save latency with identical linked output. |
 | P2 Capability | Optional token/float checkers with explicit tolerances. Medium; retain strict default. | Both modes agree on adversarial whitespace, NaN and rounding fixtures. |
 | P3 Experiment | Seeded differential testing against a trusted reference solver. High cost; cap time and output. | Save a minimized failing case replayable by the ordinary checker. |

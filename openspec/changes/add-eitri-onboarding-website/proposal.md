@@ -23,7 +23,7 @@ Eitri's configuration can overwhelm newcomers, while the initial website's four-
 
 - `website-introduction`: Explain Eitri's flexibility through an authentic demonstration, accurate claims, and distinct beginner and advanced paths.
 - `guided-first-run`: Provide four starter walkthroughs, language-independent toolchain guidance, an adaptation handbook, and a complete configuration reference.
-- `website-experience`: Provide accessible navigation across five static pages, responsive presentation, theme preferences, and portable delivery.
+- `website-experience`: Provide accessible navigation across six static pages, responsive presentation, theme preferences, and portable delivery.
 
 ### Modified Capabilities
 
@@ -37,3 +37,7 @@ None. No existing capability specs are present, and this change does not alter E
 - Guide examples must remain compatible with the actual configuration validator and execution behavior, including required directories, toolchains, and path handling.
 - Treat `../cp_x` and local helper scripts as read-only research material for understanding Eitri. They are not website content. Keep public examples small and self-contained without changing sibling repositories, personal scripts, or the Go runtime. Distinguish configuration validation from compilation and end-to-end verification.
 - The user explicitly authorized this change's OpenSpec Markdown artifacts as an exception to the earlier no-additional-Markdown restriction. Other Markdown generation remains outside scope. Cloudflare publication at the explicitly requested hostname is now authorized.
+
+## Offline practice follow-up
+
+Teach the independently implemented offline CLI through `/practice/`, with the same examples and snapshot as the executable. Add searchable documentation, a reference for live test intake and replay, and shareable walkthrough steps. Verify locally; the revival does not include publication.
