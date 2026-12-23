@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
-	"slices"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/viewport"
@@ -19,7 +18,10 @@ import (
 
 type Model struct {
 	core.App
-	fileChanged                 bool
+	history                     []core.Info
+	active                      int
+	notice                      string
+	fileChanged, watching       bool
 	watch                       *watcher.Watcher
 	submissions                 *server.Submissions
 	tasks                       *tasks
@@ -113,6 +115,14 @@ func (m Model) prepare(create bool) tea.Cmd {
 }
 
 func (m Model) startRun() (Model, tea.Cmd) {
+	if m.Interactive {
+		m.errorText = "Interactive judging is not supported"
+		return m, nil
+	}
+	if m.Url != "" && len(m.Tests) == 0 {
+		m.errorText = "No samples · press a to add a case"
+		return m, nil
+	}
 	if m.Url == "" {
 		return m, nil
 	}
@@ -120,11 +130,10 @@ func (m Model) startRun() (Model, tea.Cmd) {
 		m.runCancel()
 	}
 	m.generation++
-	m.Status, m.errorText = core.Running, ""
+	m.Status, m.errorText, m.notice = core.Running, "", ""
 	ctx, cancel := context.WithCancel(m.problemCtx)
 	m.runCancel = cancel
 	app, id := m.App, m.generation
-	app.Tests = slices.Clone(app.Tests)
 	return m, func() tea.Msg {
 		return m.tasks.do(ctx, func(ctx context.Context) tea.Msg {
 			tests, err := app.Run(ctx)
@@ -158,7 +167,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
+		m.notice = ""
 		switch {
+		case key.Matches(msg, DefaultKeyMap.SaveProblem):
+			return m, m.saveProblem()
+		case key.Matches(msg, DefaultKeyMap.NextProblem):
+			return m.switchProblem(1)
+		case key.Matches(msg, DefaultKeyMap.PreviousProblem):
+			return m.switchProblem(-1)
+		case key.Matches(msg, DefaultKeyMap.Diagnose):
+			m = m.diagnose()
 		case key.Matches(msg, DefaultKeyMap.Quit):
 			m.problemCancel()
 			return m, tea.Quit
@@ -211,16 +229,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = max(1, msg.Width-2), max(1, msg.Height-2)
 		m = m.setLayout()
 	case core.Info:
-		m.problemCancel()
-		m.problemCtx, m.problemCancel = context.WithCancel(m.tasks.ctx)
-		m.problemID++
-		m.generation++
-		m.errorText = ""
-		m.fileChanged = false
-		m.submissions.Clear()
-		m.watch.Select("")
-		m = m.setProblem(msg).updatePanes()
-		return m, m.prepare(m.Config.CreateFile)
+		return m.setProblem(msg).activate()
+	case savedProblem:
+		if msg.problemID != m.problemID {
+			return m, nil
+		}
+		if msg.err != nil {
+			m.errorText = "Save: " + msg.err.Error()
+			break
+		}
+		m.notice = "Saved " + msg.path
 	case AddTestCaseRequest:
 		err := msg.Context.Err()
 		if err == nil && m.Url == "" {
@@ -248,6 +266,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.generation != m.generation {
 			return m, nil
 		}
+		m.notice = ""
 		m.Tests = msg.tests
 		m.Status = core.GetFinalStatus(msg.tests)
 		if msg.err != nil {
@@ -281,8 +300,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.errorText = msg.err.Error()
 		}
 	case watcher.Selected:
+		if msg.Path != "" {
+			name, err := m.FileName()
+			if err == nil && config.ResolvePath(m.Root, name) == msg.Path {
+				m.watching = true
+			}
+		}
 		return m, nil
 	case watcher.Error:
+		m.watching = false
 		m.errorText = msg.Err.Error()
 	case watcher.Changed:
 		name, err := m.FileName()
@@ -295,6 +321,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.fileChanged = true
+		m.notice, m.errorText = "", ""
+		// A save invalidates case output and dots as well as the overall verdict.
+		m.Tests = core.PendingTests(m.Tests)
 		if m.copyCancel != nil {
 			m.copyCancel()
 		}
@@ -305,7 +334,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.generation++ // invalidates results even when run_on_save is disabled
 		m.Status = core.NotAvailable
 		if m.Config.RunOnSave {
-			return m.startRun()
+			return m.updatePanes().startRun()
 		}
 	}
 	if m.errorText != "" && m.errorText != previousError {
@@ -386,30 +415,6 @@ func (m Model) setLayout() Model {
 		}
 		m.rightViewPort.SetHeight(m.rightPane.H - 1)
 		m.rightViewPort.SetWidth(m.rightPane.W)
-	}
-	return m
-}
-
-// setProblem updates the model's internal state with a new competitive programming problem.
-// It initializes the test cases, resets the current test index to prevent out-of-bounds errors,
-// and resets the overall execution status.
-func (m Model) setProblem(info core.Info) Model {
-	m.Status = core.NotAvailable
-	m.index = 0
-	// Fill problem and test case in model
-	m.Problem = core.Problem{
-		Title:       info.Name,
-		Url:         info.Url,
-		MemoryLimit: info.MemoryLimit,
-		TimeLimit:   info.TimeLimit,
-	}
-	m.Tests = make([]core.Testcase, 0, len(info.Tests))
-	for _, t := range info.Tests {
-		m.Tests = append(m.Tests, core.Testcase{
-			Input:  t.Input,
-			Answer: t.Output,
-			Status: core.NotAvailable,
-		})
 	}
 	return m
 }

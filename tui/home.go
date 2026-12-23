@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/veryshyjelly/eitri/core"
+	"github.com/veryshyjelly/eitri/internal/display"
 )
 
 // View renders the current state of the application into a Bubble Tea View.
@@ -40,19 +41,44 @@ func (m Model) View() tea.View {
 // styled and constrained to the terminal width.
 func (m Model) renderHeader() *lipgloss.Layer {
 	title := m.Title
+	if len(m.history) > 1 {
+		title = fmt.Sprintf("[%d/%d] %s", m.active+1, len(m.history), title)
+	}
 	if m.errorText != "" {
 		title = m.errorText
+	}
+	if m.notice != "" {
+		title = m.notice
 	}
 	title = strings.SplitN(title, "\n", 2)[0]
 	if len(title) > 1024 {
 		title = strings.ToValidUTF8(title[:1024], "�")
 	}
-	content := headerStyle.Width(max(1, m.width)).MaxHeight(1).Render(title)
+	content := headerStyle.Width(max(1, m.width)).MaxHeight(1).Render(display.Plain(title))
 	changedLayer := lipgloss.NewLayer("˙").X(m.width - 2)
-	if m.fileChanged {
-		return lipgloss.NewLayer(content, changedLayer)
+	hint := "r run   a add   s save   ? help"
+	if len(m.history) > 1 {
+		hint += "   [ ] problem"
 	}
-	return lipgloss.NewLayer(content)
+	switch {
+	case m.Interactive:
+		hint = "Interactive · no local judge"
+	case len(m.Tests) == 0:
+		hint = "No samples · a add"
+	case m.Status != core.Accepted && m.Status != core.NotAvailable && m.Status != core.Running:
+		hint = "d next failure   " + hint
+	}
+	if m.watching && m.Config.RunOnSave && !m.Interactive && len(m.Tests) > 0 {
+		hint = "watching   " + hint
+	}
+	layer := lipgloss.NewLayer(content)
+	if lipgloss.Width(hint) <= m.width {
+		layer.AddLayers(lipgloss.NewLayer(labelStyle.Render(hint)).Y(1).X((m.width - lipgloss.Width(hint)) / 2))
+	}
+	if m.fileChanged {
+		layer.AddLayers(changedLayer)
+	}
+	return layer
 }
 
 // renderMiddle renders the middle status bar layer, displaying the current execution
@@ -71,20 +97,29 @@ func (m Model) renderMiddle() *lipgloss.Layer {
 	default:
 		status = style.Foreground(Theme.Error).Render(status)
 	}
-	var content string
-	if len(m.Tests) > 0 && (m.Status == core.Accepted || m.Status == core.WrongAnswer) {
-		if runtime.GOOS == "windows" {
-			content = fmt.Sprintf("Status: %s %.2fs", status, m.Tests[m.index].Time)
-		} else {
-			content = fmt.Sprintf("Status: %s %.2fs %.2fMiB", status, m.Tests[m.index].Time, float64(m.Tests[m.index].Memory)/1024)
+	content := "Status: " + status
+	if len(m.Tests) > 0 {
+		test := m.Tests[m.index]
+		selected := fmt.Sprintf("  #%d/%d %s", m.index+1, len(m.Tests), test.Status)
+		if lipgloss.Width(content+selected) < m.width {
+			content += selected
 		}
-	} else {
-		content = fmt.Sprintf("Status: %s", status)
+		if test.Status != core.NotAvailable && test.Status != core.CompilationError {
+			metrics := fmt.Sprintf(" %.3fs", test.Time)
+			if runtime.GOOS != "windows" {
+				metrics += fmt.Sprintf(" %.2fMiB", float64(test.Memory)/1024)
+			}
+			if lipgloss.Width(content+metrics) < m.width {
+				content += metrics
+			}
+		}
 	}
 	statusLayer := lipgloss.NewLayer(content).X(1)
-
-	dots := "  "
-	for i := 0; i < len(m.Tests); i++ {
+	// Bound work and width by the terminal, not the total number of cases.
+	count := min(len(m.Tests), max(0, (m.width-lipgloss.Width(content)-2)/2))
+	start := min(max(0, m.index-count/2), len(m.Tests)-count)
+	var dots strings.Builder
+	for i := start; i < start+count; i++ {
 		var dot string
 		if i == m.index {
 			dot = "● "
@@ -100,9 +135,9 @@ func (m Model) renderMiddle() *lipgloss.Layer {
 		default:
 			clr = lipgloss.Red
 		}
-		dots += lipgloss.NewStyle().Foreground(clr).Render(dot)
+		dots.WriteString(lipgloss.NewStyle().Foreground(clr).Render(dot))
 	}
-	dotsLayers := lipgloss.NewLayer(dots).X(m.width - lipgloss.Width(dots))
+	dotsLayers := lipgloss.NewLayer(dots.String()).X(m.width - lipgloss.Width(dots.String()))
 
 	return lipgloss.NewLayer("", dotsLayers, statusLayer).Y(2)
 }
@@ -177,7 +212,7 @@ func wrapContent(content string, width int) string {
 	oddStyle := lipgloss.NewStyle()
 	evenStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#E6F0FF"))
 
-	lines := strings.SplitN(content, "\n", maxDisplayLines+1)
+	lines := strings.SplitN(display.Plain(content), "\n", maxDisplayLines+1)
 	if len(lines) > maxDisplayLines {
 		lines = lines[:maxDisplayLines]
 		truncated = true

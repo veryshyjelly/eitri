@@ -24,6 +24,7 @@ func (m Model) addTestCase(test core.Test) Model {
 	}
 	m.generation++
 	m.Status = core.NotAvailable
+	m.notice, m.errorText = "", ""
 	m.Tests = append(m.Tests, core.Testcase{
 		Input: test.Input, Answer: test.Output, Status: core.NotAvailable,
 	})
@@ -64,7 +65,7 @@ func (m *AddTestCase) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg.(type) {
 	case core.Info:
 		return m.parent.Update(msg)
-	case AddTestCaseRequest, runResult, prepared, copyResult, clipboardResult, operationError, watcher.Changed, watcher.Error, tea.WindowSizeMsg:
+	case AddTestCaseRequest, savedProblem, runResult, prepared, copyResult, clipboardResult, operationError, watcher.Selected, watcher.Changed, watcher.Error, tea.WindowSizeMsg:
 		parent, cmd := m.parent.Update(msg)
 		m.parent = parent.(Model)
 		return m, cmd

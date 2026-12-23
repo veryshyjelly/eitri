@@ -86,6 +86,7 @@ func (w *Watcher) Run(ctx context.Context, root string, emit func(any)) error {
 			directory, _, err = watchParent(fs, path, directory)
 			if err != nil {
 				emit(Error{fmt.Errorf("watch source directory: %w", err)})
+				continue
 			}
 
 			emit(Selected{Path: path})

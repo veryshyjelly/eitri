@@ -3,6 +3,10 @@ package tui
 import "charm.land/bubbles/v2/key"
 
 type KeyMap struct {
+	PreviousProblem  key.Binding
+	NextProblem      key.Binding
+	SaveProblem      key.Binding
+	Diagnose         key.Binding
 	Quit             key.Binding
 	Run              key.Binding
 	CreateFile       key.Binding
@@ -31,12 +35,17 @@ func (k KeyMap) ShortHelp() []key.Binding {
 // for the Bubble Tea help bubble's expanded, full-screen view.
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{k.Quit, k.Run, k.CreateFile, k.CopyFile, k.AddCase, k.PreviousCase, k.NextCase},
-		{k.InputAnswer, k.InputOutput, k.InputError, k.AnswerOutput, k.Help, k.HorizontalLayout, k.VerticalLayout},
+		{k.Quit, k.Run, k.CreateFile, k.CopyFile, k.AddCase, k.SaveProblem, k.Diagnose},
+		{k.InputAnswer, k.InputOutput, k.InputError, k.AnswerOutput, k.PreviousCase, k.NextCase, k.Help},
+		{k.PreviousProblem, k.NextProblem, k.HorizontalLayout, k.VerticalLayout},
 	}
 }
 
 var DefaultKeyMap = KeyMap{
+	PreviousProblem: key.NewBinding(key.WithKeys("["), key.WithHelp("[", "prev problem")),
+	NextProblem:     key.NewBinding(key.WithKeys("]"), key.WithHelp("]", "next problem")),
+	SaveProblem:     key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save problem")),
+	Diagnose:        key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "next failure")),
 	Quit: key.NewBinding(key.WithKeys("q", "ctrl+d", "esc"),
 		key.WithHelp("q/⎋", "quit")),
 	Run: key.NewBinding(key.WithKeys("r", "ctrl+'"),
